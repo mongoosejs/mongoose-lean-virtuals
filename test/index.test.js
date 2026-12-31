@@ -930,4 +930,40 @@ describe('Discriminators work', () => {
     assert.strictEqual(objChild.parent, undefined);
     assert.strictEqual(leanChild.parent, undefined);
   });
+
+  it('handles a stored null in the path of a nested virtual like toObject()', async function() {
+    const schema = new Schema({
+      name: String,
+      info: { first: String },
+      child: new Schema({ age: Number }, { _id: false }),
+      a: { b: { c: String } }
+    });
+    schema.virtual('info.upperName').get(function() {
+      return this.name.toUpperCase();
+    });
+    schema.virtual('child.parentName').get(function() {
+      return this.name;
+    });
+    schema.virtual('a.b.upperName').get(function() {
+      return this.name.toUpperCase();
+    });
+    schema.plugin(mongooseLeanVirtuals);
+    const Model = mongoose.model('NullNestedVirtual', schema);
+
+    // Insert with the driver, so the nulls are stored as they are
+    const { insertedIds } = await Model.collection.insertMany([
+      { name: 'val', info: null, child: null, a: null },
+      { name: 'val', a: { b: null } }
+    ]);
+
+    for (const id of Object.values(insertedIds)) {
+      const expected = (await Model.findById(id)).toObject({ virtuals: true });
+      const doc = await Model.findById(id).lean({ virtuals: true });
+
+      assert.strictEqual(doc.info.upperName, expected.info.upperName);
+      assert.strictEqual(doc.child.parentName, expected.child.parentName);
+      assert.strictEqual(doc.a.b.upperName, expected.a.b.upperName);
+      assert.strictEqual(doc.a.b.upperName, 'VAL');
+    }
+  });
 });
