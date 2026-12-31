@@ -205,7 +205,8 @@ function attachVirtualsToDoc(schema, doc, virtuals) {
     const sp = Array.isArray(virtual) ? virtual : virtual.split('.');
     let cur = doc;
     for (let j = 0; j < sp.length - 1; ++j) {
-      cur[sp[j]] = sp[j] in cur ? cur[sp[j]] : {};
+      // A stored `null` is treated like a missing value, same as `toObject()`
+      cur[sp[j]] = cur[sp[j]] == null ? {} : cur[sp[j]];
       cur = cur[sp[j]];
     }
     let val = virtualType.applyGetters(cur[sp[sp.length - 1]], doc);
